@@ -86,8 +86,11 @@ def run(gitlab, gemini, dry_run: bool = True, branch: Optional[str] = None,
     except requests.RequestException:
         if not dry_run:
             raise
-        lint_valid, lint_errors = False, ["GitLab could not check the file"]
-    log(lint.get("note", "GitLab accepts the new file") if lint_valid else f"Not valid: {'; '.join(lint_errors)}")
+        lint_valid = None  # not checked, which is not the same as rejected
+    if lint_valid is None:
+        log("Not checked: GitLab could not check the file (this needs a token)")
+    else:
+        log(lint.get("note", "GitLab accepts the new file") if lint_valid else f"Not valid: {'; '.join(lint_errors)}")
     step(4, title, "done", valid=lint_valid)
 
     result = {

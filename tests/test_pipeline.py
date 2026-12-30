@@ -57,8 +57,17 @@ def test_nothing_is_written_unless_gitlab_accepts_the_file(lint, error):
     assert gitlab.calls == []
 
 
-def test_dry_run_reports_a_failed_check():
-    result = run(RecordingGitLab(requests.HTTPError("401")), SampleGemini(), dry_run=True)
+def test_dry_run_says_not_checked_when_gitlab_cannot_check():
+    logs = []
+    result = run(RecordingGitLab(requests.HTTPError("401")), SampleGemini(), dry_run=True,
+                 emit=lambda event, data: logs.append(data.get("message", "")))
+    assert result["lint_valid"] is None
+    assert any(m.startswith("Not checked") for m in logs)
+    assert not any("Not valid" in m or "accepts" in m for m in logs)
+
+
+def test_dry_run_reports_a_rejected_file():
+    result = run(RecordingGitLab({"valid": False, "errors": ["bad"]}), SampleGemini(), dry_run=True)
     assert result["lint_valid"] is False
 
 
