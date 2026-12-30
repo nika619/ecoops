@@ -17,11 +17,11 @@ interface SolarpunkTypographyProps {
 
 export default function SolarpunkTypography({ metrics }: SolarpunkTypographyProps) {
   const data = metrics || {
-    minutes_saved: 1680,
-    cost_reduced: 13.44,
-    energy_kwh: 14.0,
-    co2_kg: 21.77,
-    trees: 1,
+    minutes_saved: 0,
+    cost_reduced: 0,
+    energy_kwh: 0,
+    co2_kg: 0,
+    trees: 0,
   };
 
   return (
