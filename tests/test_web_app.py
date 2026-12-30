@@ -107,8 +107,9 @@ def test_cors_needs_an_exact_match(client, origin, allowed):
 
 
 def test_files_outside_the_build_are_not_served(client):
-    for path in ("/../.env", "/..%2f.env", "/%2e%2e/backend/config.py"):
-        assert "GITLAB" not in client.get(path).get_data(as_text=True)
+    for path in ("/../backend/config.py", "/../../backend/config.py",
+                 "/..%2f..%2fbackend/config.py", "/%2e%2e/%2e%2e/backend/config.py"):
+        assert "os.getenv" not in client.get(path).get_data(as_text=True)
 
 
 def test_voice_token_is_short_lived_and_hides_the_key(client, monkeypatch):
