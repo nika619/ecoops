@@ -1,3 +1,5 @@
+> Hackathon submission text from March 2026, kept for the record. The tool has changed since: see the [README](../README.md).
+
 # ECOOPS — Devpost Submission
 
 ## Project Title

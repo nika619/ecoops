@@ -1,15 +1,14 @@
-# ECOOPS Global Matrix Frontend
+# ECOOPS Frontend
 
-> React + TypeScript + Vite — WebGL holographic globe dashboard with voice AI
+> React + TypeScript + Vite
 
 ## Features
 
-- **🌍 Interactive Globe** — Cobe-powered WebGL globe with edge node markers and deployment arcs
-- **📊 4 Navigation Views**:
-  - **NETWORK** — 3D globe with deployment controls and edge node status
-  - **TELEMETRY** — Pipeline metrics dashboard (jobs, waste %, monthly/annual projections)
-  - **ARCS** — SVG visualization of CI job → file pattern optimization mappings
-  - **REGIONS** — Edge node detail cards with latency, uptime, CO₂ share
+- **4 views**:
+  - **OVERVIEW** — Projected savings over a decorative globe
+  - **SAVINGS** — Measured runs and minutes, then projections
+  - **PATHS** — Which files start each limited job
+  - **JOBS** — Every job, and why it changed or not
 - **🎤 Voice AI** — Real-time bidirectional voice via Gemini 2.5 Flash Native Audio WebSocket
   - Always-on listening (no re-clicking the mic)
   - Barge-in support (interrupt the AI mid-sentence)
@@ -23,7 +22,7 @@
 src/
 ├── main.tsx                    # Entry point
 ├── globalmatrix/
-│   └── GlobalMatrixApp.tsx     # Main dashboard (globe + tabs + deployment)
+│   └── GlobalMatrixApp.tsx     # Main dashboard (views, run form, log)
 ├── voice/
 │   └── VoiceAgent.ts           # Gemini 2.5 Flash Native Audio client
 ├── components/
@@ -51,7 +50,8 @@ Requires the Flask backend running on port 5001 (`flask --app backend.web_app ru
 
 Set in `../.env`:
 ```env
-GEMINI_API_KEY=xxx     # Required for voice AI
+ECOOPS_ACCESS_KEY=xxx  # Required for live runs and voice
+GEMINI_API_KEY=xxx     # Stays on the server
 GITLAB_TOKEN=xxx       # Required for pipeline analysis
 GITLAB_PROJECT_ID=xxx  # Target project
 ```
