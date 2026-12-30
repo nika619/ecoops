@@ -429,7 +429,7 @@ export default function GlobalMatrixApp() {
                     ))}
                   </svg>
                 )}
-                {analysisResult && <p style={{ fontSize: '0.75rem', marginTop: '16px' }}>{analysisResult.sample ? 'Sample only: the file was not sent to GitLab.' : analysisResult.lint_valid ? 'GitLab accepts the new CI file.' : 'GitLab did not accept the new CI file.'}</p>}
+                {analysisResult && <p style={{ fontSize: '0.75rem', marginTop: '16px' }}>{analysisResult.sample ? 'Sample only: the file was not sent to GitLab.' : analysisResult.lint_valid ? 'GitLab accepts the new CI file.' : analysisResult.lint_valid === null ? 'The new CI file was not checked by GitLab.' : 'GitLab did not accept the new CI file.'}</p>}
               </div>
             )}
 

@@ -54,7 +54,7 @@ export interface AnalysisResult {
   waste_analysis: string;
   original_yaml: string;
   optimized_yaml: string;
-  lint_valid: boolean;
+  lint_valid: boolean | null; // null: GitLab could not check it
   mr_url: string | null;
   dry_run: boolean;
 }
