@@ -27,7 +27,7 @@ Use these standard, sourced conversion factors for ALL calculations:
 | CI Runner Cost | $0.008 per minute | GitLab SaaS medium runner |
 | Server Power | 0.5 kWh per hour of compute | Average cloud instance |
 | Grid Carbon Intensity | 0.385 kg CO₂ per kWh | IEA Global Average 2024 |
-| Tree CO₂ Absorption | 21.77 kg CO₂ per month | EPA (261.27 kg/year ÷ 12) |
+| Tree CO₂ Absorption | 21.77 kg CO₂ per year | About 48 lb per tree |
 
 ## Calculation Formulas
 
@@ -39,7 +39,7 @@ minutes_saved_per_month = total_wasted_minutes × (30 / days_analyzed)
 cost_saved_per_month = minutes_saved_per_month × 0.008
 energy_saved_per_month_kwh = (minutes_saved_per_month / 60) × 0.5
 co2_avoided_per_month_kg = energy_saved_per_month_kwh × 0.385
-trees_equivalent = co2_avoided_per_month_kg / 21.77
+trees_equivalent = co2_avoided_per_month_kg * 12 / 21.77
 
 # Annual projections
 annual_minutes_saved = minutes_saved_per_month × 12
@@ -105,7 +105,7 @@ ECOOPS analyzed **[N] pipeline runs** over **[X] days** and identified **[Y] job
 - **CO₂ factor**: 0.385 kg/kWh (IEA 2024 global average)
 - **Runner cost**: $0.008/min (GitLab SaaS medium runner)
 - **Server power**: 0.5 kWh/hour (average cloud compute)
-- **Tree absorption**: 21.77 kg CO₂/month (EPA estimate)
+- **Tree absorption**: 21.77 kg CO₂/year (about 48 lb)
 - Full methodology: see `docs/green-impact-methodology.md`
 
 ---

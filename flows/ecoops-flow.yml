@@ -174,7 +174,7 @@ definition:
 
         - Carbon intensity: 0.385 kg CO2 per kWh (IEA global average)
 
-        - Tree absorption: 21.77 kg CO2 per month per tree
+        - Tree absorption: 21.77 kg CO2 per year per tree
 
 
         FORMULAS:
@@ -187,7 +187,7 @@ definition:
 
         co2_avoided/month = energy_saved/month × 0.385 kg
 
-        trees_equivalent = co2_avoided/month / 21.77
+        trees_equivalent = co2_avoided/month * 12 / 21.77
 
 
         STEP 1: Calculate all metrics using the formulas above.
