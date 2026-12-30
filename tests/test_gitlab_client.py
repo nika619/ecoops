@@ -7,6 +7,8 @@ to verify request construction, retry logic, and response parsing.
 
 import unittest
 from unittest.mock import patch, MagicMock
+import requests
+from backend.services.optimizer import EcoopsError
 from backend.utils.gitlab_client import GitLabClient
 
 
@@ -104,6 +106,27 @@ class TestGitLabClientRequests(unittest.TestCase):
         result = self.client._request("get", "/projects/999")
         self.assertEqual(mock_requests.get.call_count, 2)
         self.assertEqual(result.json()["id"], 999)
+
+    @patch("backend.utils.gitlab_client.time.sleep")
+    @patch("backend.utils.gitlab_client.requests")
+    def test_long_rate_limit_stops_at_once(self, mock_requests, sleep):
+        mock_requests.get.return_value = MagicMock(status_code=429, headers={"Retry-After": "3600"})
+        with self.assertRaisesRegex(EcoopsError, "60 minute"):
+            self.client.get_project()
+        sleep.assert_not_called()
+
+    def test_changed_files_of_a_push(self):
+        diffs = {"diffs": [{"old_path": "a.py", "new_path": "b.py"}]}
+        with patch.object(self.client, "_get", return_value=diffs):
+            self.assertEqual(self.client.changed_files("abc", "def"), ["a.py", "b.py"])
+
+    def test_changed_files_unknown(self):
+        self.assertIsNone(self.client.changed_files("0" * 40, "def"))
+        with patch.object(self.client, "_get", return_value={"compare_timeout": True, "diffs": []}):
+            self.assertIsNone(self.client.changed_files("abc", "def"))
+        gone = requests.HTTPError(response=MagicMock(status_code=404))
+        with patch.object(self.client, "_get", side_effect=gone):
+            self.assertIsNone(self.client.changed_files("abc", "def"))
 
     @patch("backend.utils.gitlab_client.requests")
     def test_get_file_content(self, mock_requests):

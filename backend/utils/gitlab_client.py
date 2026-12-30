@@ -14,7 +14,10 @@ import time
 import requests
 from typing import Any, Dict, List, Optional
 
+from backend.services.optimizer import EcoopsError
+
 logger = logging.getLogger("ecoops.gitlab")
+MAX_WAIT = 60  # seconds
 
 
 class GitLabClient:
@@ -26,28 +29,29 @@ class GitLabClient:
         self.project_id = project_id
         self.base_url = base_url.rstrip("/")
         self.api_url = f"{self.base_url}/api/v4"
-        self.headers = {"PRIVATE-TOKEN": self.token}
+        self.headers = {"PRIVATE-TOKEN": self.token} if token else {}
 
     def _request(self, method: str, endpoint: str,
                  params: Optional[Dict] = None,
                  json_data: Optional[Dict] = None,
                  max_retries: int = 3) -> Any:
-        """Make an HTTP request with automatic retry on 429."""
+        """Make an HTTP request, waiting out short rate limits."""
         url = f"{self.api_url}{endpoint}"
         for attempt in range(max_retries):
             response = getattr(requests, method)(
                 url, headers=self.headers,
                 params=params or {}, json=json_data, timeout=30
             )
-            if response.status_code == 429:
-                wait = int(response.headers.get("Retry-After",
-                                                (attempt + 1) * 5))
-                logger.warning(f"   ⏳ GitLab rate limit, retrying in {wait}s...")
-                time.sleep(wait)
-                continue
-            response.raise_for_status()
-            return response
-        response.raise_for_status()  # final attempt error
+            if response.status_code != 429:
+                break
+            header = str(response.headers.get("Retry-After", ""))
+            wait = int(header) if header.isdecimal() else (attempt + 1) * 5
+            if wait > MAX_WAIT or attempt == max_retries - 1:
+                raise EcoopsError("GitLab's rate limit was reached. "
+                                  f"Try again in about {max(wait // 60, 1)} minute(s).")
+            logger.warning(f"   ⏳ GitLab rate limit, retrying in {wait}s...")
+            time.sleep(wait)
+        response.raise_for_status()
         return response
 
     def _get(self, endpoint: str,
@@ -92,14 +96,33 @@ class GitLabClient:
 
     # ── Pipelines ───────────────────────────────────────────────
 
-    def fetch_pipelines(self, per_page: int = 100,
-                        status: str = "success") -> List[Dict]:
-        """Fetch recent pipelines."""
+    def fetch_push_pipelines(self, ref: str, per_page: int = 50) -> List[Dict]:
+        """Fetch the most recent pipelines started by pushes to a branch."""
         return self._get(
             f"/projects/{self.project_id}/pipelines",
-            params={"per_page": per_page, "status": status,
+            params={"ref": ref, "source": "push", "per_page": per_page,
                     "order_by": "id", "sort": "desc"}
         )
+
+    def get_pipeline(self, pipeline_id: int) -> Dict:
+        """Get one pipeline, including the commit before the push."""
+        return self._get(f"/projects/{self.project_id}/pipelines/{pipeline_id}")
+
+    def changed_files(self, before: str, after: str) -> Optional[List[str]]:
+        """List files changed by a push, or None when GitLab cannot say."""
+        if not before or not before.strip("0"):
+            return None
+        try:
+            data = self._get(
+                f"/projects/{self.project_id}/repository/compare",
+                params={"from": before, "to": after, "straight": "true"})
+        except requests.HTTPError as e:
+            if e.response is not None and e.response.status_code == 404:
+                return None  # the earlier commit no longer exists
+            raise
+        if data.get("compare_timeout"):
+            return None
+        return sorted({d[k] for d in data["diffs"] for k in ("old_path", "new_path")})
 
     def fetch_pipeline_jobs(self, pipeline_id: int) -> List[Dict]:
         """Fetch jobs for a specific pipeline."""
