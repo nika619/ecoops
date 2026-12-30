@@ -53,7 +53,11 @@ export default function VoiceMicButton({ voiceState, onToggle }: VoiceMicButtonP
 
       {/* Mic button */}
       <div
+        role="button"
+        tabIndex={0}
+        aria-label="Voice assistant"
         onClick={onToggle}
+        onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onToggle(); } }}
         onMouseEnter={() => setHovered(true)}
         onMouseLeave={() => setHovered(false)}
         style={{
