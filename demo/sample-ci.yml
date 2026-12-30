@@ -1,6 +1,7 @@
-# This is an intentionally WASTEFUL CI configuration for demo purposes.
-# Every job runs on EVERY commit, regardless of what files changed.
-# ECOOPS will detect this waste and add rules:changes: blocks.
+# Sample CI file for the ECOOPS demo.
+# lint, test and security_scan run on every push, whatever changed.
+# build must keep running: test and security_scan can use the files it produces.
+# pages and deploy already set their own conditions.
 
 stages:
   - lint
@@ -9,7 +10,6 @@ stages:
   - docs
   - deploy
 
-# 🚨 WASTE: Runs on every commit, even when no Python files changed
 lint:
   stage: lint
   image: python:3.11-slim
@@ -22,7 +22,6 @@ lint:
     - isort --check-only src/
   allow_failure: true
 
-# 🚨 WASTE: Runs on every commit, even when only docs or tests changed
 build:
   stage: build
   image: python:3.11-slim
@@ -37,7 +36,6 @@ build:
       - dist/
     expire_in: 1 week
 
-# 🚨 WASTE: Runs on every commit, even when only docs changed
 test:
   stage: test
   image: python:3.11-slim
@@ -53,7 +51,6 @@ test:
     expire_in: 1 week
   coverage: '/TOTAL.*\s+(\d+%)/'
 
-# 🚨 WASTE: Runs on every commit, even when no docs files changed
 pages:
   stage: docs
   image: python:3.11-slim
@@ -65,10 +62,10 @@ pages:
   artifacts:
     paths:
       - public/
+  dependencies: []
   only:
     - main
 
-# 🚨 WASTE: Runs on every push to main, even when nothing meaningful changed
 deploy:
   stage: deploy
   image: alpine:latest
@@ -82,10 +79,10 @@ deploy:
   environment:
     name: staging
     url: https://staging.example.com
+  dependencies: []
   only:
     - main
 
-# 🚨 WASTE: Security scan runs on every commit
 security_scan:
   stage: test
   image: python:3.11-slim
