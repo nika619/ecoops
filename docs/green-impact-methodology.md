@@ -13,24 +13,19 @@ ECOOPS estimates the environmental impact of CI/CD waste by converting **wasted 
 | **CI Runner Cost** | $0.008/minute | [GitLab Pricing](https://about.gitlab.com/pricing/) | SaaS medium runner (Linux, 2 vCPU) |
 | **Server Power Draw** | 0.5 kWh/hour | Industry average | Based on cloud VM with 2-4 vCPUs |
 | **Grid Carbon Intensity** | 0.385 kg CO₂/kWh | [IEA 2024](https://www.iea.org/data-and-statistics) | Global weighted average |
-| **Tree CO₂ Absorption** | 21.77 kg CO₂/month | [EPA](https://www.epa.gov/energy/greenhouse-gas-equivalencies-calculator) | 261.27 kg/year ÷ 12 months |
+| **Tree CO₂ Absorption** | 21.77 kg CO₂/year | Common estimate | About 48 lb per mature tree. Varies a lot by species and age |
 
 ## Calculation Pipeline
 
 ### Step 1: Quantify Waste
 
-The Pipeline Analyzer agent examines `N` pipeline runs over `D` days and identifies wasted runs:
+ECOOPS reads up to 50 finished push pipelines and checks each job run against the files that push changed:
 
 ```
-total_wasted_minutes = Σ (wasted_runs_per_job × avg_duration_per_job / 60)
+skippable_minutes = Σ recorded duration of the runs whose push changed none of the job's files
 ```
 
-A run is classified as **wasted** when the commit that triggered it did NOT modify any files relevant to the job. Relevance is determined by analyzing:
-
-- The job's `script` commands (e.g., `flake8 src/` → depends on `src/**/*.py`)
-- The job's `artifacts:paths` (output dependencies)
-- The job's `cache:paths` (input dependencies)
-- The repository's folder structure
+The durations are the ones GitLab recorded, not averages. A push whose changed files are unknown counts as needed. Gemini suggests the files of each job, and code adds every path named in the job's script.
 
 ### Step 2: Monthly Projection
 
@@ -83,31 +78,28 @@ We use the global average to provide a universally applicable estimate. Users wi
 ### Step 6: Tree Equivalency
 
 ```
-trees_monthly = co2_avoided_per_month / 21.77
-trees_annual = (co2_avoided_per_month × 12) / 261.27
+trees_equivalent = (co2_avoided_per_month × 12) / 21.77
 ```
 
-Based on EPA estimates that a medium-growth coniferous or deciduous tree absorbs approximately **261.27 kg of CO₂ per year** (21.77 kg/month).
+This is the number of trees that absorb the same CO₂ over the same time.
 
 ## Example Calculation
 
 Given:
 - 50 pipelines analyzed over 15 days
-- 4 jobs identified as wasteful
-- Total wasted minutes: 420
+- Skippable minutes: 420
 
 ```
 minutes_saved/month  = 420 × (30 / 15)                = 840 minutes
 cost_saved/month     = 840 × $0.008                    = $6.72
 energy_saved/month   = (840 / 60) × 0.5               = 7.0 kWh
 co2_avoided/month    = 7.0 × 0.385                     = 2.695 kg
-trees_equivalent     = 2.695 / 21.77                    = 0.12 trees
+trees_equivalent     = (2.695 × 12) / 21.77             = 1.49 trees
 
 Annual projections:
 minutes_saved/year   = 840 × 12                        = 10,080 minutes (168 hours)
 cost_saved/year      = $6.72 × 12                      = $80.64
 co2_avoided/year     = 2.695 × 12                      = 32.34 kg
-trees_annual         = 32.34 / 261.27                   = 0.12 trees
 ```
 
 ## Limitations & Disclaimers
