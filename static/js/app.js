@@ -5,6 +5,7 @@
    Floating Ecosystem Assistant
    ══════════════════════════════════════════════════════ */
 
+let liveEnabled = false;
 let sessionId = 'session_' + Date.now();
 let wasteChart = null;
 let savingsChart = null;
@@ -102,21 +103,21 @@ async function loadConfig() {
         const resp = await fetch('/api/config');
         const config = await resp.json();
         if (config.project_id) document.getElementById('project-id').value = config.project_id;
-        const parts = [];
-        parts.push(config.has_gitlab_token ? '✅ GitLab' : '❌ GitLab token');
-        parts.push(config.has_gemini_key ? '✅ Gemini' : '❌ Gemini key');
-        document.getElementById('config-status').textContent = parts.join(' · ');
+        liveEnabled = config.live_enabled;
+        document.getElementById('btn-analyze').disabled = !liveEnabled;
+        document.getElementById('config-status').textContent =
+            config.live_enabled ? 'Live runs need the access key.' : 'Live runs are turned off on this server.';
     } catch (e) {
         console.error('Config load error:', e);
     }
 }
 
 // ── Start Analysis ──────────────────────────────────────
-async function startAnalysis() {
+async function startAnalysis(sample = false) {
     const projectId = document.getElementById('project-id').value.trim();
-    if (!projectId) { showError('Please enter a GitLab Project ID'); return; }
+    if (!sample && !/^\d+$/.test(projectId)) { showError('Enter a GitLab project ID, for example 80454464'); return; }
 
-    const dryRun = document.getElementById('dry-run').checked;
+    const dryRun = sample || document.getElementById('dry-run').checked;
     const btn = document.getElementById('btn-analyze');
     btn.disabled = true;
     btn.querySelector('.btn-text').textContent = 'Launching...';
@@ -143,19 +144,21 @@ async function startAnalysis() {
     document.getElementById('tree-complete').style.display = 'none';
 
     // Assistant context
-    addAssistantMsg(`<strong>🚀 Analysis started</strong> for project <strong>${projectId}</strong>. ${dryRun ? 'Dry run mode — no MR will be created.' : 'Live mode — an MR will be created.'}`);
-
-    sessionId = 'session_' + Date.now();
-    listenProgress(sessionId);
+    addAssistantMsg(`<strong>🚀 Analysis started</strong> for <strong>${sample ? 'the sample project (not real data)' : 'project ' + projectId}</strong>. ${dryRun ? 'Dry run mode — no MR will be created.' : 'Live mode — an MR will be created.'}`);
 
     try {
         const resp = await fetch('/api/analyze', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ project_id: projectId, dry_run: dryRun, session_id: sessionId }),
+            headers: {
+                'Content-Type': 'application/json',
+                'X-Access-Key': sample ? '' : document.getElementById('access-key').value,
+            },
+            body: JSON.stringify(sample ? { sample } : { project_id: projectId, dry_run: dryRun }),
         });
         const data = await resp.json();
-        if (data.error) { showError(data.error); resetUI(); }
+        if (data.error) { showError(data.error); resetUI(); return; }
+        sessionId = data.session_id;
+        listenProgress(sessionId);
     } catch (e) {
         showError('Failed to start analysis: ' + e.message);
         resetUI();
@@ -198,7 +201,7 @@ function updateStep(data) {
         // Assistant context per step
         const stepMsgs = {
             1: '📡 Fetching pipeline data from GitLab API...',
-            2: '🔍 Gemini 2.5 Flash is analyzing waste patterns...',
+            2: '🔍 Gemini is suggesting which files each job needs...',
             3: '⚙️ Generating optimized <code>rules:changes:</code> blocks...',
             4: '🔧 Validating the new YAML with GitLab CI Linter...',
             5: '📤 Creating branch and merge request...',
@@ -214,9 +217,9 @@ function updateStep(data) {
                 addLogTo(logs, `✅ ${data.detail.commits} commits fetched`);
                 addLogTo(logs, `✅ ${data.detail.tree_items} repo items mapped`);
             }
-            if (step === 2 && data.detail.jobs_count) {
-                addLogTo(logs, `✅ Found ${data.detail.jobs_count} wasteful jobs`);
-                addAssistantMsg(`Found <strong>${data.detail.jobs_count} wasteful jobs</strong> that can be skipped.`);
+            if (step === 3 && data.detail.jobs_count) {
+                addLogTo(logs, `✅ ${data.detail.jobs_count} jobs can be limited to their files`);
+                addAssistantMsg(`<strong>${data.detail.jobs_count} jobs</strong> can be limited to the files they use.`);
             }
             if (step === 4) {
                 addLogTo(logs, data.detail.valid ? '✅ YAML is valid' : '⚠️ Validation issues');
@@ -255,7 +258,7 @@ function showResults(data) {
 
     // Assistant celebration
     const m = data.savings.monthly;
-    addAssistantMsg(`🎉 <strong>Analysis complete!</strong> Saved <strong>${m.minutes_saved} min/month</strong>, <strong>${m.co2_avoided_kg} kg CO₂</strong>, equivalent to <strong>${m.trees_equivalent} trees</strong>.`);
+    addAssistantMsg(`🎉 <strong>Analysis complete!</strong> Projected: <strong>${m.minutes_saved} min/month</strong>, <strong>${m.co2_avoided_kg} kg CO₂</strong>, equivalent to <strong>${m.trees_equivalent} trees</strong>.`);
 }
 
 // ══════════════════════════════════════════════════════
@@ -491,7 +494,7 @@ function closeError() {
 
 function resetUI() {
     const btn = document.getElementById('btn-analyze');
-    btn.disabled = false;
+    btn.disabled = !liveEnabled;
     btn.querySelector('.btn-text').textContent = 'Launch Analysis';
     document.getElementById('hero-section').style.display = 'block';
     document.getElementById('progress-section').style.display = 'none';

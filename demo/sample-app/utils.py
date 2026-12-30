@@ -116,7 +116,7 @@ def format_impact_summary(
     """
     Format an environmental impact summary with human-readable equivalents.
     """
-    trees_monthly = carbon_offset_kg / 21.77  # EPA tree absorption rate
+    trees_yearly = carbon_offset_kg / 21.77  # kg CO₂ per tree per year
     cars_km = carbon_offset_kg / 0.21  # Average car: 0.21 kg CO₂/km
     phone_charges = carbon_offset_kg / 0.008  # ~8g CO₂ per phone charge
 
@@ -124,13 +124,13 @@ def format_impact_summary(
         "total_carbon_offset_kg": round(carbon_offset_kg, 2),
         "products_count": products_count,
         "equivalents": {
-            "trees_monthly_absorption": round(trees_monthly, 2),
+            "trees_yearly_absorption": round(trees_yearly, 2),
             "car_km_avoided": round(cars_km, 1),
             "phone_charges": int(phone_charges),
         },
         "message": (
             f"🌱 Your {products_count} eco-products offset "
             f"{carbon_offset_kg:.1f} kg CO₂ — equivalent to "
-            f"{trees_monthly:.1f} trees absorbing carbon for a month!"
+            f"{trees_yearly:.1f} trees absorbing carbon for a year!"
         ),
     }

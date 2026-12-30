@@ -1,93 +1,50 @@
-"""
-ECOOPS — Gemini Client Unit Tests
+"""Tests for how Gemini's answer is read."""
 
-Tests for the Gemini API client, verifying:
-- Quota error detection and QuotaExhaustedError raising
-- Markdown fence stripping in generate_optimized_yaml
-- Prompt construction for analyze_waste
-"""
+import json
+from unittest.mock import patch
 
-import unittest
-from unittest.mock import patch, MagicMock
+import pytest
+
 from backend.services.gemini_client import GeminiClient, QuotaExhaustedError
+from backend.services.optimizer import EcoopsError
+
+JOBS = {"lint": {"script": ["flake8 src/"]}}
 
 
-class TestGeminiClientGenerate(unittest.TestCase):
-    """Tests for the _generate method."""
-
-    @patch.object(GeminiClient, "_generate")
-    def test_generate_returns_text(self, mock_gen):
-        mock_gen.return_value = "Hello from Gemini"
-        client = GeminiClient("fake-key")
-        result = client._generate("say hello")
-        self.assertEqual(result, "Hello from Gemini")
-
-    def test_quota_error_detection(self):
-        """Should raise QuotaExhaustedError on 429/rate/quota errors."""
-        client = GeminiClient("fake-key")
-
-        # Mock the genai client
-        with patch.object(client, "client") as mock_client:
-            mock_client.models.generate_content.side_effect = Exception(
-                "429 Resource has been exhausted (e.g. check quota)."
-            )
-            with self.assertRaises(QuotaExhaustedError):
-                client._generate("test prompt")
-
-    def test_non_quota_error_propagates(self):
-        """Non-quota errors should propagate normally."""
-        client = GeminiClient("fake-key")
-
-        with patch.object(client, "client") as mock_client:
-            mock_client.models.generate_content.side_effect = Exception(
-                "Invalid API key"
-            )
-            with self.assertRaises(Exception) as ctx:
-                client._generate("test prompt")
-            self.assertNotIsInstance(ctx.exception, QuotaExhaustedError)
-            self.assertIn("Invalid API key", str(ctx.exception))
+@pytest.fixture
+def gemini():
+    return GeminiClient("fake-key")
 
 
-class TestGenerateOptimizedYaml(unittest.TestCase):
-    """Tests for generate_optimized_yaml response processing."""
-
-    def test_strips_markdown_fences(self):
-        """Should strip ```yaml and ``` fences from response."""
-        client = GeminiClient("fake-key")
-
-        fenced_yaml = "```yaml\nstages:\n  - test\njob:\n  script: echo hi\n```"
-        expected = "stages:\n  - test\njob:\n  script: echo hi"
-
-        with patch.object(client, "_generate", return_value=fenced_yaml):
-            result = client.generate_optimized_yaml("original", "analysis")
-            self.assertEqual(result, expected)
-
-    def test_no_fences_passes_through(self):
-        """Plain YAML should pass through unchanged."""
-        client = GeminiClient("fake-key")
-
-        plain_yaml = "stages:\n  - test"
-
-        with patch.object(client, "_generate", return_value=plain_yaml):
-            result = client.generate_optimized_yaml("original", "analysis")
-            self.assertEqual(result, plain_yaml)
+def test_quota_errors_are_named(gemini):
+    with patch.object(gemini, "client") as client:
+        client.models.generate_content.side_effect = Exception("429 RESOURCE_EXHAUSTED")
+        with pytest.raises(QuotaExhaustedError):
+            gemini._generate("prompt")
 
 
-class TestAnalyzeWaste(unittest.TestCase):
-    """Tests for analyze_waste prompt construction."""
-
-    def test_prompt_includes_ci_yaml(self):
-        """The prompt sent to Gemini should include the CI YAML."""
-        client = GeminiClient("fake-key")
-
-        with patch.object(client, "_generate", return_value="analysis") as mock_gen:
-            client.analyze_waste("stages:\n  - build", "commit data", "tree data")
-            prompt = mock_gen.call_args[0][0]
-            self.assertIn("stages:\n  - build", prompt)
-            self.assertIn("commit data", prompt)
-            self.assertIn("tree data", prompt)
-            self.assertIn("Pipeline Waste Analysis", prompt)
+def test_other_errors_propagate(gemini):
+    with patch.object(gemini, "client") as client:
+        client.models.generate_content.side_effect = Exception("Invalid API key")
+        with pytest.raises(Exception, match="Invalid API key") as error:
+            gemini._generate("prompt")
+        assert not isinstance(error.value, QuotaExhaustedError)
 
 
-if __name__ == "__main__":
-    unittest.main()
+def test_only_known_jobs_are_returned(gemini):
+    answer = {"jobs": [{"name": "lint", "paths": ["src/**/*"]}, {"name": "invented", "paths": ["x"]}]}
+    with patch.object(gemini, "_generate", return_value=json.dumps(answer)) as generate:
+        assert gemini.suggest_paths(JOBS, ["src/app.py"]) == {"lint": ["src/**/*"]}
+    assert "flake8 src/" in generate.call_args[0][0] and "src/app.py" in generate.call_args[0][0]
+
+
+@pytest.mark.parametrize("answer", ["", "not json", "[]", '{"jobs": [{"name": "lint"}]}', '{"jobs": null}'])
+def test_unreadable_answers_give_a_clear_error(gemini, answer):
+    with patch.object(gemini, "_generate", return_value=answer):
+        with pytest.raises(EcoopsError):
+            gemini.suggest_paths(JOBS, [])
+
+
+def test_the_key_is_never_logged(caplog):
+    GeminiClient("fake-key-value")
+    assert "fake-key" not in caplog.text

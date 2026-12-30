@@ -25,7 +25,7 @@ ECOOPS analyzed **{{pipelines_analyzed}} pipeline runs** over **{{days_analyzed}
 - **💵 ${{cost_saved}}** in runner costs avoided
 - **⚡ {{energy_saved}} kWh** of energy conserved
 - **🌍 {{co2_saved}} kg CO₂** of emissions prevented
-- **🌳 Equivalent to {{trees_equivalent}} trees absorbing CO₂ for a month**
+- **🌳 Equivalent to {{trees_equivalent}} trees absorbing CO₂ all year**
 
 ## 📈 Annual Projection
 
@@ -46,7 +46,7 @@ ECOOPS analyzed **{{pipelines_analyzed}} pipeline runs** over **{{days_analyzed}
 - **CO₂ factor**: 0.385 kg/kWh ([IEA 2024 global average](https://www.iea.org/data-and-statistics))
 - **Runner cost**: $0.008/min (GitLab SaaS medium runner)
 - **Server power**: 0.5 kWh/hour (average cloud compute)
-- **Tree absorption**: 21.77 kg CO₂/month ([EPA estimate](https://www.epa.gov/energy/greenhouse-gas-equivalencies-calculator))
+- **Tree absorption**: 21.77 kg CO₂/year (about 48 lb)
 - [Full methodology documentation](docs/green-impact-methodology.md)
 
 ---

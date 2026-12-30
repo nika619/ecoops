@@ -89,7 +89,7 @@ def save_run_log(run_data: dict) -> str:
     waste = run_data.get("waste_analysis", "")
     if waste:
         lines.append("")
-        lines.append("── Waste Analysis (Gemini) ───────────────────")
+        lines.append("── Waste Analysis ────────────────────────────")
         lines.append(waste)
 
     # ── Original YAML ──
@@ -112,7 +112,7 @@ def save_run_log(run_data: dict) -> str:
     try:
         json_safe = {k: v for k, v in run_data.items()
                      if k not in ("original_yaml", "optimized_yaml",
-                                  "waste_analysis")}
+                                  "waste_analysis", "report")}
         lines.append(json.dumps(json_safe, indent=2, default=str))
     except Exception:
         lines.append("(could not serialize)")

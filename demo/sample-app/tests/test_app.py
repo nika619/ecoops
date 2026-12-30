@@ -227,7 +227,7 @@ class TestImpactSummary:
         summary = format_impact_summary(10.0, 5)
         assert summary["total_carbon_offset_kg"] == 10.0
         assert summary["products_count"] == 5
-        assert "trees_monthly_absorption" in summary["equivalents"]
+        assert "trees_yearly_absorption" in summary["equivalents"]
         assert "🌱" in summary["message"]
 
     def test_zero_offset(self):

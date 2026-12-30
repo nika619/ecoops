@@ -31,7 +31,7 @@ export default function SolarpunkApp() {
     fetchConfig()
       .then((cfg) => {
         setProjectId(cfg.project_id || '');
-        setBackendReady(cfg.has_gitlab_token && cfg.has_gemini_key);
+        setBackendReady(true);
       })
       .catch(() => setBackendReady(false));
   }, []);
@@ -51,7 +51,7 @@ export default function SolarpunkApp() {
     setShowLaunchPanel(false);
 
     try {
-      const sessionId = await startAnalysis(projectId, dryRun);
+      const sessionId = await startAnalysis({ sample: true });
 
       cleanupRef.current = subscribeProgress(sessionId, {
         onStep: (step: StepEvent) => {
