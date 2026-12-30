@@ -7,6 +7,8 @@ const API_BASE = import.meta.env.VITE_API_BASE || (import.meta.env.DEV ? 'http:/
 
 export interface AnalysisMetrics {
   total_wasted_minutes: number;
+  total_minutes: number;
+  total_runs: number;
   total_wasted_runs: number;
   waste_percentage: number;
   days_analyzed: number;
@@ -29,7 +31,21 @@ export interface AnalysisSavings {
   };
 }
 
+export interface JobResult {
+  name: string;
+  stage: string;
+  limited: boolean;
+  reason: string | null;
+  paths: string[];
+  runs: number;
+  skippable_runs: number;
+  minutes: number;
+  skippable_minutes: number;
+}
+
 export interface AnalysisResult {
+  sample: boolean;
+  jobs: JobResult[];
   project: string;
   commits_analyzed: number;
   jobs_optimized: number;
@@ -52,26 +68,33 @@ export interface StepEvent {
   detail?: Record<string, unknown>;
 }
 
-/** Start a pipeline analysis. Returns the session_id. */
+/** Start an analysis. Without an access key, the server only runs the sample. */
 export async function startAnalysis(
-  projectId: string,
-  dryRun: boolean
+  run: { sample: true } | { projectId: string; dryRun: boolean; accessKey: string }
 ): Promise<string> {
-  const sessionId = `session_${Date.now()}`;
+  const live = !('sample' in run);
   const res = await fetch(`${API_BASE}/api/analyze`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      project_id: projectId,
-      dry_run: dryRun,
-      session_id: sessionId,
-    }),
+    headers: {
+      'Content-Type': 'application/json',
+      ...(live ? { 'X-Access-Key': run.accessKey } : {}),
+    },
+    body: JSON.stringify(live ? { project_id: run.projectId, dry_run: run.dryRun } : { sample: true }),
   });
-  if (!res.ok) {
-    const err = await res.json();
-    throw new Error(err.error || 'Analysis failed');
-  }
-  return sessionId;
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Analysis failed');
+  return data.session_id;
+}
+
+/** Get a single-use voice token. The Gemini key never leaves the server. */
+export async function fetchVoiceToken(accessKey: string): Promise<string> {
+  const res = await fetch(`${API_BASE}/api/voice-token`, {
+    method: 'POST',
+    headers: { 'X-Access-Key': accessKey },
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Voice is not available');
+  return data.token;
 }
 
 /** Subscribe to SSE progress stream with auto-reconnect.
@@ -89,18 +112,21 @@ export function subscribeProgress(
   let es: EventSource | null = null;
   let retries = 0;
   const MAX_RETRIES = 3;
+  let lastId = '-1';
   let done = false; // set when complete/error event received from server
 
   function connect() {
-    es = new EventSource(`${API_BASE}/api/progress/${sessionId}`);
+    es = new EventSource(`${API_BASE}/api/progress/${sessionId}?after=${lastId}`);
 
     es.addEventListener('step', (e) => {
       retries = 0; // successful data = reset retry counter
+      lastId = e.lastEventId;
       callbacks.onStep(JSON.parse(e.data));
     });
 
     es.addEventListener('log', (e) => {
       retries = 0;
+      lastId = e.lastEventId;
       const data = JSON.parse(e.data);
       callbacks.onLog(data.message);
     });
@@ -138,11 +164,10 @@ export function subscribeProgress(
   return () => { done = true; es?.close(); };
 }
 
-/** Fetch backend config (project ID, API status). */
+/** Fetch what the server can offer. */
 export async function fetchConfig(): Promise<{
   project_id: string;
-  has_gitlab_token: boolean;
-  has_gemini_key: boolean;
+  live_enabled: boolean;
 }> {
   const res = await fetch(`${API_BASE}/api/config`);
   return res.json();

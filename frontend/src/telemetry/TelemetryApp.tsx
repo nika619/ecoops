@@ -55,7 +55,7 @@ export default function TelemetryApp() {
     fetchConfig()
       .then((cfg) => {
         setProjectId(cfg.project_id || '');
-        setBackendReady(cfg.has_gitlab_token && cfg.has_gemini_key);
+        setBackendReady(true);
       })
       .catch(() => setBackendReady(false));
   }, []);
@@ -110,7 +110,7 @@ export default function TelemetryApp() {
     setStageStatuses({ commit: 'idle', build: 'idle', test: 'idle', deploy: 'idle' });
 
     try {
-      const sessionId = await startAnalysis(projectId, dryRun);
+      const sessionId = await startAnalysis({ sample: true });
       cleanupRef.current = subscribeProgress(sessionId, {
         onStep: (step: StepEvent) => {
           setCurrentStep(step.step);

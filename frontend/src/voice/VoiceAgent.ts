@@ -7,7 +7,7 @@
  */
 
 const MODEL_NAME = 'gemini-2.5-flash-native-audio-preview-12-2025';
-const WS_BASE = 'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent';
+const WS_BASE = 'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1alpha.GenerativeService.BidiGenerateContentConstrained';
 
 export type VoiceState = 'idle' | 'connecting' | 'listening' | 'speaking' | 'error';
 
@@ -26,7 +26,7 @@ export class VoiceAgent {
   private sourceNode: MediaStreamAudioSourceNode | null = null;
   private state: VoiceState = 'idle';
   private callbacks: VoiceCallbacks;
-  private apiKey: string;
+  private token: string;
 
   // Playback queue
   private playbackCtx: AudioContext | null = null;
@@ -39,8 +39,9 @@ export class VoiceAgent {
   private userFlushTimer: ReturnType<typeof setTimeout> | null = null;
   private aiFlushTimer: ReturnType<typeof setTimeout> | null = null;
 
-  constructor(apiKey: string, callbacks: VoiceCallbacks) {
-    this.apiKey = apiKey;
+  /** token: single-use, from /api/voice-token. Never an API key. */
+  constructor(token: string, callbacks: VoiceCallbacks) {
+    this.token = token;
     this.callbacks = callbacks;
   }
 
@@ -62,7 +63,7 @@ export class VoiceAgent {
 
     try {
       // 1. Open WebSocket to Gemini Live API
-      const wsUrl = `${WS_BASE}?key=${this.apiKey}`;
+      const wsUrl = `${WS_BASE}?access_token=${encodeURIComponent(this.token)}`;
       this.ws = new WebSocket(wsUrl);
 
       await new Promise<void>((resolve, reject) => {

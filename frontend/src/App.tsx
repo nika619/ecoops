@@ -10,10 +10,9 @@ import ChatBox from './components/ChatBox';
 import type { ChatMessage } from './components/ChatBox';
 import { VoiceAgent } from './voice/VoiceAgent';
 import type { VoiceState } from './voice/VoiceAgent';
-import { startAnalysis, subscribeProgress, fetchConfig } from './api';
+import { startAnalysis, subscribeProgress, fetchConfig, fetchVoiceToken } from './api';
 import type { AnalysisResult, StepEvent } from './api';
 
-const API_BASE = import.meta.env.VITE_API_BASE || (import.meta.env.DEV ? 'http://localhost:5001' : '');
 
 export default function App() {
   const [analysisResult, setAnalysisResult] = useState<AnalysisResult | null>(null);
@@ -42,7 +41,7 @@ export default function App() {
     fetchConfig()
       .then((cfg) => {
         setProjectId(cfg.project_id || '');
-        setBackendReady(cfg.has_gitlab_token && cfg.has_gemini_key);
+        setBackendReady(true);
       })
       .catch(() => setBackendReady(false));
   }, []);
@@ -62,7 +61,7 @@ export default function App() {
     setShowLaunchPanel(false);
 
     try {
-      const sessionId = await startAnalysis(projectId, dryRun);
+      const sessionId = await startAnalysis({ sample: true });
 
       cleanupRef.current = subscribeProgress(sessionId, {
         onStep: (step: StepEvent) => {
@@ -104,12 +103,7 @@ export default function App() {
     }
 
     try {
-      // Fetch API key from backend
-      const res = await fetch(`${API_BASE}/api/gemini-key`);
-      const data = await res.json();
-      if (!data.key) throw new Error('No Gemini API key');
-
-      const agent = new VoiceAgent(data.key, {
+      const agent = new VoiceAgent(await fetchVoiceToken(''), {
         onStateChange: (s) => setVoiceState(s),
         onUserTranscript: (text) => {
           if (text.trim()) {
